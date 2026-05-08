@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>波動アニメーション — 電磁気学III 第3回</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+  h1 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: #f1f5f9;
+  }
+  .subtitle {
+    font-size: 0.85rem;
+    color: #94a3b8;
+    margin-bottom: 16px;
+  }
+  .main-container {
+    width: 100%;
+    max-width: 1100px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* Canvas sections */
+  .canvas-section {
+    background: #1e293b;
+    border-radius: 12px;
+    padding: 16px;
+    border: 1px solid #334155;
+  }
+  .canvas-section h2 {
+    font-size: 1rem;
+    font-weight: 500;
+    margin-bottom: 8px;
+    color: #cbd5e1;
+  }
+  canvas {
+    width: 100%;
+    border-radius: 8px;
+    background: #0f172a;
+  }
+
+  /* Comparison row */
+  .comparison-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .comparison-row .canvas-section h2 {
+    font-size: 0.9rem;
+  }
+
+  /* Controls */
+  .controls-section {
+    background: #1e293b;
+    border-radius: 12px;
+    padding: 16px 20px;
+    border: 1px solid #334155;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 32px;
+  }
+  .control-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .control-group label {
+    min-width: 120px;
+    font-size: 0.85rem;
+    color: #94a3b8;
+  }
+  .control-group label .symbol {
+    color: #60a5fa;
+    font-style: italic;
+  }
+  .control-group input[type="range"] {
+    flex: 1;
+    accent-color: #3b82f6;
+    height: 6px;
+  }
+  .control-group .value {
+    min-width: 55px;
+    text-align: right;
+    font-size: 0.85rem;
+    color: #e2e8f0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Buttons */
+  .button-row {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 4px;
+  }
+  button {
+    padding: 8px 20px;
+    border: 1px solid #475569;
+    border-radius: 8px;
+    background: #334155;
+    color: #e2e8f0;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  button:hover { background: #475569; }
+  button.active {
+    background: #2563eb;
+    border-color: #3b82f6;
+  }
+
+  /* Formula display */
+  .formula-bar {
+    text-align: center;
+    font-size: 0.95rem;
+    color: #94a3b8;
+    padding: 6px 0;
+  }
+  .formula-bar .math {
+    color: #60a5fa;
+    font-style: italic;
+    font-size: 1.05rem;
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+    flex-wrap: wrap;
+    font-size: 0.8rem;
+    color: #94a3b8;
+    margin-top: -4px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  /* Responsive */
+  @media (max-width: 700px) {
+    .comparison-row { grid-template-columns: 1fr; }
+    .controls-section { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<h1>波動アニメーション</h1>
+<p class="subtitle">電磁気学III 第3回 — 波は時間と位置の両方の関数</p>
+
+<div class="main-container">
+
+  <!-- Formula -->
+  <div class="formula-bar">
+    <span class="math">f(x, t) = A sin(kx − ωt)</span>
+    　ただし
+    <span class="math">k = 2π/λ</span> ,
+    <span class="math">ω = 2π/T</span> ,
+    <span class="math">v = λ/T</span>
+  </div>
+
+  <!-- Main wave animation -->
+  <div class="canvas-section">
+    <h2>波の伝搬　<span style="font-size:0.8rem; color:#64748b;">（横軸：位置 x）</span></h2>
+    <canvas id="mainCanvas" height="200"></canvas>
+    <div class="legend" style="margin-top:8px;">
+      <div class="legend-item"><div class="legend-dot" style="background:#f97316;"></div>観測点 x₀ の位置</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#a78bfa;"></div>時刻 t₀ のスナップショット（現在の波形）</div>
+    </div>
+  </div>
+
+  <!-- Comparison: fixed time vs fixed position -->
+  <div class="comparison-row">
+    <div class="canvas-section">
+      <h2>時刻 t₀ を固定 <span style="font-size:0.8rem; color:#64748b;">（横軸：位置 x）</span></h2>
+      <canvas id="spaceCanvas" height="180"></canvas>
+      <div class="legend" style="margin-top:6px;">
+        <div class="legend-item"><div class="legend-dot" style="background:#a78bfa;"></div>f(x, t₀)：ある瞬間の空間的な波形</div>
+      </div>
+    </div>
+    <div class="canvas-section">
+      <h2>位置 x₀ を固定 <span style="font-size:0.8rem; color:#64748b;">（横軸：時間 t）</span></h2>
+      <canvas id="timeCanvas" height="180"></canvas>
+      <div class="legend" style="margin-top:6px;">
+        <div class="legend-item"><div class="legend-dot" style="background:#f97316;"></div>f(x₀, t)：ある点での時間変化</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls-section">
+    <div class="control-group">
+      <label><span class="symbol">λ</span> 波長</label>
+      <input type="range" id="wavelength" min="1" max="8" step="0.1" value="4">
+      <span class="value" id="wavelengthVal">4.0 m</span>
+    </div>
+    <div class="control-group">
+      <label><span class="symbol">T</span> 周期</label>
+      <input type="range" id="period" min="0.5" max="5" step="0.1" value="2">
+      <span class="value" id="periodVal">2.0 s</span>
+    </div>
+    <div class="control-group">
+      <label><span class="symbol">A</span> 振幅</label>
+      <input type="range" id="amplitude" min="0.2" max="1.5" step="0.05" value="1">
+      <span class="value" id="amplitudeVal">1.00</span>
+    </div>
+    <div class="control-group">
+      <label><span class="symbol">x₀</span> 観測位置</label>
+      <input type="range" id="obsPos" min="0" max="10" step="0.1" value="3">
+      <span class="value" id="obsPosVal">3.0 m</span>
+    </div>
+  </div>
+
+  <!-- Buttons -->
+  <div class="button-row">
+    <button id="btnPlay" class="active" onclick="togglePlay()">⏸ 一時停止</button>
+    <button onclick="resetAnimation()">↺ リセット</button>
+    <button onclick="stepForward()">▶| 1ステップ進む</button>
+  </div>
+
+  <!-- Speed info -->
+  <div class="formula-bar" id="speedInfo" style="font-size:0.85rem;">
+    波の速度 <span class="math">v = λ/T = </span><span class="math" id="speedVal">2.00 m/s</span>
+  </div>
+
+</div>
+
+<script>
+// === Parameters ===
+let wavelength = 4.0;
+let period = 2.0;
+let amplitude = 1.0;
+let obsPos = 3.0;
+
+let time = 0;
+let playing = true;
+let lastTimestamp = null;
+
+// === Canvas setup ===
+const mainCanvas = document.getElementById('mainCanvas');
+const spaceCanvas = document.getElementById('spaceCanvas');
+const timeCanvas = document.getElementById('timeCanvas');
+
+function resizeCanvas(canvas, heightCSS) {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = rect.width * dpr;
+  canvas.height = heightCSS * dpr;
+  canvas.style.height = heightCSS + 'px';
+  return canvas.getContext('2d');
+}
+
+let ctxMain, ctxSpace, ctxTime;
+
+function setupCanvases() {
+  ctxMain = resizeCanvas(mainCanvas, 200);
+  ctxSpace = resizeCanvas(spaceCanvas, 180);
+  ctxTime = resizeCanvas(timeCanvas, 180);
+}
+
+// === Wave function ===
+function wave(x, t) {
+  const k = 2 * Math.PI / wavelength;
+  const omega = 2 * Math.PI / period;
+  return amplitude * Math.sin(k * x - omega * t);
+}
+
+// === Time history buffer for the time-domain plot ===
+const timeHistory = [];
+const TIME_HISTORY_MAX = 600;
+
+function recordTimeHistory() {
+  timeHistory.push({ t: time, val: wave(obsPos, time) });
+  if (timeHistory.length > TIME_HISTORY_MAX) timeHistory.shift();
+}
+
+// === Drawing helpers ===
+function drawAxes(ctx, w, h, margin, xLabel, yLabel) {
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1;
+
+  // x-axis
+  ctx.beginPath();
+  ctx.moveTo(margin.left, h / 2);
+  ctx.lineTo(w - margin.right, h / 2);
+  ctx.stroke();
+
+  // y-axis
+  ctx.beginPath();
+  ctx.moveTo(margin.left, margin.top);
+  ctx.lineTo(margin.left, h - margin.bottom);
+  ctx.stroke();
+
+  // Arrow tips
+  ctx.fillStyle = '#475569';
+  // x-arrow
+  ctx.beginPath();
+  ctx.moveTo(w - margin.right, h / 2);
+  ctx.lineTo(w - margin.right - 8, h / 2 - 4);
+  ctx.lineTo(w - margin.right - 8, h / 2 + 4);
+  ctx.fill();
+
+  // Labels
+  ctx.fillStyle = '#64748b';
+  ctx.font = '13px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(xLabel, w / 2, h - 4);
+  ctx.save();
+  ctx.translate(14, h / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText(yLabel, 0, 0);
+  ctx.restore();
+}
+
+function drawGrid(ctx, w, h, margin, xRange, yRange) {
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 0.5;
+  const plotW = w - margin.left - margin.right;
+  const plotH = h - margin.top - margin.bottom;
+
+  // Vertical grid
+  const xStep = Math.ceil(xRange[0]);
+  for (let x = xStep; x <= xRange[1]; x += 1) {
+    const px = margin.left + ((x - xRange[0]) / (xRange[1] - xRange[0])) * plotW;
+    ctx.beginPath();
+    ctx.moveTo(px, margin.top);
+    ctx.lineTo(px, h - margin.bottom);
+    ctx.stroke();
+  }
+}
+
+// === Main wave drawing ===
+function drawMainWave() {
+  const w = mainCanvas.width;
+  const h = mainCanvas.height;
+  const ctx = ctxMain;
+  const dpr = window.devicePixelRatio || 1;
+  ctx.clearRect(0, 0, w, h);
+
+  const margin = { left: 50 * dpr, right: 20 * dpr, top: 20 * dpr, bottom: 28 * dpr };
+  const plotW = w - margin.left - margin.right;
+  const plotH = h - margin.top - margin.bottom;
+  const xMin = 0, xMax = 12;
+  const yAmp = 1.8;
+
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  const m = { left: 50, right: 20, top: 20, bottom: 28 };
+  const pw = (w / dpr) - m.left - m.right;
+  const ph = (h / dpr) - m.top - m.bottom;
+
+  drawAxes(ctx, w / dpr, h / dpr, m, 'x [m]', 'f');
+  drawGrid(ctx, w / dpr, h / dpr, m, [xMin, xMax], [-yAmp, yAmp]);
+
+  // Tick marks for x-axis
+  ctx.fillStyle = '#64748b';
+  ctx.font = '11px sans-serif';
+  ctx.textAlign = 'center';
+  for (let x = 0; x <= xMax; x += 2) {
+    const px = m.left + (x / xMax) * pw;
+    ctx.fillText(x, px, h / dpr / 2 + 14);
+  }
+
+  // Wave curve
+  ctx.beginPath();
+  ctx.strokeStyle = '#a78bfa';
+  ctx.lineWidth = 2.5;
+  for (let i = 0; i <= pw; i++) {
+    const x = xMin + (i / pw) * (xMax - xMin);
+    const y = wave(x, time);
+    const px = m.left + i;
+    const py = (h / dpr) / 2 - (y / yAmp) * (ph / 2);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Observation point marker
+  const obsPx = m.left + ((obsPos - xMin) / (xMax - xMin)) * pw;
+  const obsVal = wave(obsPos, time);
+  const obsPy = (h / dpr) / 2 - (obsVal / yAmp) * (ph / 2);
+
+  // Vertical dashed line at observation point
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = '#f9731688';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(obsPx, m.top);
+  ctx.lineTo(obsPx, (h / dpr) - m.bottom);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Dot
+  ctx.beginPath();
+  ctx.arc(obsPx, obsPy, 6, 0, Math.PI * 2);
+  ctx.fillStyle = '#f97316';
+  ctx.fill();
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Label
+  ctx.fillStyle = '#f97316';
+  ctx.font = '12px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('x₀', obsPx, (h / dpr) - m.bottom + 14);
+
+  // Wavelength annotation
+  const k = 2 * Math.PI / wavelength;
+  const omega = 2 * Math.PI / period;
+  // Find a peak near center
+  const peakPhase = omega * time;
+  const peakX1 = (peakPhase + Math.PI / 2) / k;
+  const peakX2 = peakX1 + wavelength;
+  if (peakX1 >= xMin && peakX2 <= xMax && peakX1 > 0) {
+    const px1 = m.left + ((peakX1 - xMin) / (xMax - xMin)) * pw;
+    const px2 = m.left + ((peakX2 - xMin) / (xMax - xMin)) * pw;
+    const arrY = m.top + 8;
+    ctx.strokeStyle = '#22d3ee';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(px1, arrY);
+    ctx.lineTo(px2, arrY);
+    ctx.stroke();
+    // Arrows
+    ctx.beginPath();
+    ctx.moveTo(px1, arrY); ctx.lineTo(px1 + 6, arrY - 3); ctx.lineTo(px1 + 6, arrY + 3);
+    ctx.fillStyle = '#22d3ee'; ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(px2, arrY); ctx.lineTo(px2 - 6, arrY - 3); ctx.lineTo(px2 - 6, arrY + 3);
+    ctx.fill();
+    ctx.fillStyle = '#22d3ee';
+    ctx.font = '12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('λ', (px1 + px2) / 2, arrY - 5);
+  }
+
+  // Time display
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '12px sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('t = ' + time.toFixed(2) + ' s', (w / dpr) - m.right - 5, m.top + 14);
+
+  ctx.restore();
+}
+
+// === Space domain (fixed time) ===
+function drawSpaceGraph() {
+  const w = spaceCanvas.width;
+  const h = spaceCanvas.height;
+  const ctx = ctxSpace;
+  const dpr = window.devicePixelRatio || 1;
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  const m = { left: 45, right: 15, top: 15, bottom: 25 };
+  const pw = (w / dpr) - m.left - m.right;
+  const ph = (h / dpr) - m.top - m.bottom;
+  const xMin = 0, xMax = 12;
+  const yAmp = 1.8;
+
+  drawAxes(ctx, w / dpr, h / dpr, m, 'x [m]', 'f');
+  drawGrid(ctx, w / dpr, h / dpr, m, [xMin, xMax], [-yAmp, yAmp]);
+
+  // Tick marks
+  ctx.fillStyle = '#64748b';
+  ctx.font = '10px sans-serif';
+  ctx.textAlign = 'center';
+  for (let x = 0; x <= xMax; x += 2) {
+    const px = m.left + (x / xMax) * pw;
+    ctx.fillText(x, px, (h / dpr) / 2 + 13);
+  }
+
+  // Wave at fixed time
+  ctx.beginPath();
+  ctx.strokeStyle = '#a78bfa';
+  ctx.lineWidth = 2;
+  for (let i = 0; i <= pw; i++) {
+    const x = xMin + (i / pw) * (xMax - xMin);
+    const y = wave(x, time);
+    const px = m.left + i;
+    const py = (h / dpr) / 2 - (y / yAmp) * (ph / 2);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Observation point
+  const obsPx = m.left + ((obsPos - xMin) / (xMax - xMin)) * pw;
+  const obsVal = wave(obsPos, time);
+  const obsPy = (h / dpr) / 2 - (obsVal / yAmp) * (ph / 2);
+  ctx.beginPath();
+  ctx.arc(obsPx, obsPy, 5, 0, Math.PI * 2);
+  ctx.fillStyle = '#f97316';
+  ctx.fill();
+
+  // Time label
+  ctx.fillStyle = '#a78bfa';
+  ctx.font = '11px sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('t₀ = ' + time.toFixed(2) + ' s', (w / dpr) - m.right - 5, m.top + 12);
+
+  ctx.restore();
+}
+
+// === Time domain (fixed position) ===
+function drawTimeGraph() {
+  const w = timeCanvas.width;
+  const h = timeCanvas.height;
+  const ctx = ctxTime;
+  const dpr = window.devicePixelRatio || 1;
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  const m = { left: 45, right: 15, top: 15, bottom: 25 };
+  const pw = (w / dpr) - m.left - m.right;
+  const ph = (h / dpr) - m.top - m.bottom;
+  const yAmp = 1.8;
+
+  if (timeHistory.length < 2) { ctx.restore(); return; }
+
+  const tMin = timeHistory[0].t;
+  const tMax = timeHistory[timeHistory.length - 1].t;
+  const tRange = Math.max(tMax - tMin, 0.01);
+
+  drawAxes(ctx, w / dpr, h / dpr, m, 't [s]', 'f');
+
+  // Tick marks
+  ctx.fillStyle = '#64748b';
+  ctx.font = '10px sans-serif';
+  ctx.textAlign = 'center';
+  const tStep = Math.max(1, Math.floor(tRange / 5));
+  const tStart = Math.ceil(tMin / tStep) * tStep;
+  for (let t = tStart; t <= tMax; t += tStep) {
+    const px = m.left + ((t - tMin) / tRange) * pw;
+    ctx.fillText(t.toFixed(1), px, (h / dpr) / 2 + 13);
+  }
+
+  // Historical wave at fixed position
+  ctx.beginPath();
+  ctx.strokeStyle = '#f97316';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < timeHistory.length; i++) {
+    const entry = timeHistory[i];
+    const px = m.left + ((entry.t - tMin) / tRange) * pw;
+    const py = (h / dpr) / 2 - (entry.val / yAmp) * (ph / 2);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Current point
+  const lastEntry = timeHistory[timeHistory.length - 1];
+  const curPx = m.left + pw;
+  const curPy = (h / dpr) / 2 - (lastEntry.val / yAmp) * (ph / 2);
+  ctx.beginPath();
+  ctx.arc(curPx, curPy, 5, 0, Math.PI * 2);
+  ctx.fillStyle = '#f97316';
+  ctx.fill();
+
+  // Period annotation if enough data
+  if (tRange >= period) {
+    const arrY = m.top + 8;
+    const pxStart = m.left + ((tMax - period - tMin) / tRange) * pw;
+    const pxEnd = m.left + ((tMax - tMin) / tRange) * pw;
+    if (pxStart > m.left) {
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(pxStart, arrY);
+      ctx.lineTo(pxEnd, arrY);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(pxStart, arrY); ctx.lineTo(pxStart + 6, arrY - 3); ctx.lineTo(pxStart + 6, arrY + 3);
+      ctx.fillStyle = '#22d3ee'; ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(pxEnd, arrY); ctx.lineTo(pxEnd - 6, arrY - 3); ctx.lineTo(pxEnd - 6, arrY + 3);
+      ctx.fill();
+      ctx.fillStyle = '#22d3ee';
+      ctx.font = '12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('T', (pxStart + pxEnd) / 2, arrY - 5);
+    }
+  }
+
+  // Position label
+  ctx.fillStyle = '#f97316';
+  ctx.font = '11px sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('x₀ = ' + obsPos.toFixed(1) + ' m', (w / dpr) - m.right - 5, m.top + 12);
+
+  ctx.restore();
+}
+
+// === Animation loop ===
+function animate(timestamp) {
+  if (!lastTimestamp) lastTimestamp = timestamp;
+  const dt = (timestamp - lastTimestamp) / 1000;
+  lastTimestamp = timestamp;
+
+  if (playing) {
+    time += dt;
+    recordTimeHistory();
+  }
+
+  drawMainWave();
+  drawSpaceGraph();
+  drawTimeGraph();
+
+  requestAnimationFrame(animate);
+}
+
+// === Controls ===
+function updateParams() {
+  wavelength = parseFloat(document.getElementById('wavelength').value);
+  period = parseFloat(document.getElementById('period').value);
+  amplitude = parseFloat(document.getElementById('amplitude').value);
+  obsPos = parseFloat(document.getElementById('obsPos').value);
+
+  document.getElementById('wavelengthVal').textContent = wavelength.toFixed(1) + ' m';
+  document.getElementById('periodVal').textContent = period.toFixed(1) + ' s';
+  document.getElementById('amplitudeVal').textContent = amplitude.toFixed(2);
+  document.getElementById('obsPosVal').textContent = obsPos.toFixed(1) + ' m';
+
+  const speed = wavelength / period;
+  document.getElementById('speedVal').textContent = speed.toFixed(2) + ' m/s';
+}
+
+document.querySelectorAll('input[type="range"]').forEach(el => {
+  el.addEventListener('input', updateParams);
+});
+
+function togglePlay() {
+  playing = !playing;
+  const btn = document.getElementById('btnPlay');
+  btn.textContent = playing ? '⏸ 一時停止' : '▶ 再生';
+  btn.classList.toggle('active', playing);
+  if (playing) lastTimestamp = null;
+}
+
+function resetAnimation() {
+  time = 0;
+  timeHistory.length = 0;
+  lastTimestamp = null;
+  recordTimeHistory();
+}
+
+function stepForward() {
+  if (playing) togglePlay();
+  time += 0.05;
+  recordTimeHistory();
+}
+
+// === Init ===
+window.addEventListener('resize', setupCanvases);
+setupCanvases();
+updateParams();
+recordTimeHistory();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
